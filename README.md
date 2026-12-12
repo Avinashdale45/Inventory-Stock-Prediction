@@ -1,62 +1,92 @@
-# 📦 Inventory Stock Risk Prediction
+# 📦Stock Risk Predictor  (Stockout vs Overstock)
 
-A machine learning project that predicts whether an inventory item is at risk of **stockout** or **overstock**, deployed as an interactive **Streamlit** web app.
+A machine learning project that predicts whether an inventory item is at risk of **stockout** or **overstock**, so procurement and supply-chain teams can act before it costs sales or holding cost. The model is deployed as an interactive **Streamlit** app.
 
-Built as part of the ExcelR Data Science program by **Avinash Dale and Team**.
+> **Live demo:** _add your Streamlit Cloud URL here_
 
-## Business Problem
-- **Overstock** increases holding costs and blocks money in inventory.
-- **Stockout** causes lost sales and poor customer satisfaction.
+---
 
-**Objective:** minimize inventory-related costs and lost sales by accurately predicting the stock status of each item, so procurement and supply chain teams can act early.
+## Business objective
+
+Reduce inventory costs and lost sales by flagging items at risk of stockout or overstock, supporting proactive decisions in procurement, demand planning and supply-chain management.
+
+## Features
+
+- **Single item prediction:** enter stock, demand, lead time and other details to get the risk class, the stockout probability, stock gap, days of cover and a suggested action (with an indicative order quantity).
+- **Batch prediction:** upload a CSV/XLSX of items, get predictions for every row (highest risk first), and download the results.
+- **Data insights:** class balance, stock vs reorder point, stock gap distribution and stockout rate by category.
+- **Model performance:** model comparison, confusion matrix, feature importances and classification report.
 
 ## Dataset
-- 5,000 records, 11 columns (Excel file)
-- Target: `stock_status` (stockout / overstock)
 
-| Feature | Description | Type |
-|---|---|---|
-| current_stock | Units available in inventory | Numeric |
-| avg_daily_demand | Average units demanded per day | Numeric |
-| lead_time_days | Days to receive stock after ordering | Numeric |
-| reorder_point | Stock level at which to reorder | Numeric |
-| sales_last_30_days | Quantity sold in past 30 days | Numeric |
-| stock_turnover_ratio | Sales / inventory | Numeric |
-| forecast_error | Predicted vs actual demand gap | Numeric |
-| season | peak / off-peak | Categorical |
-| item_category | essential / non-essential | Categorical |
-| supplier_reliability | high / low | Categorical |
+`stock_risk_prediction_dataset.xlsx`: 5,000 rows × 11 columns, no missing values.
 
-## Project Workflow
-1. Data checks (duplicates, missing values)
-2. Exploratory Data Analysis (distributions, correlation, categorical features vs target)
-3. Preprocessing: encoding, 80/20 stratified train-test split, StandardScaler (fit on train only)
-4. Model building: Logistic Regression, Decision Tree, Random Forest, XGBoost
-5. Evaluation: Accuracy, Precision, Recall, F1 and stockout recall
-6. Deployment with Streamlit
+| Column | Description |
+|---|---|
+| current_stock | Units currently in inventory |
+| avg_daily_demand | Average units sold per day |
+| lead_time_days | Days to receive stock after ordering |
+| reorder_point | Stock level at which to reorder |
+| sales_last_30_days | Units sold in the last 30 days |
+| stock_turnover_ratio | Sales / inventory |
+| forecast_error | Predicted vs actual demand (units) |
+| season | peak / off-peak |
+| item_category | essential / non-essential |
+| supplier_reliability | high / low |
+| **stock_status** (target) | `stockout` (457 rows, 9.1%) or `overstock` (4,543 rows, 90.9%) |
 
-## Key Findings
-- Only about 9% of items are stockouts, so the classes are imbalanced.
-- All numeric features are bell-shaped and almost uncorrelated with each other.
-- The final model correctly classified all 1,000 test rows (909 overstock, 91 stockout, 0 errors).
+## Approach
 
-## Streamlit App
-Enter 7 numeric values and 3 categorical choices, and the app shows the predicted risk, the stockout probability and a suggested action.
+1. **EDA:** the classes are imbalanced (about 9% stockout), so F1 / recall / precision on the stockout class are used instead of accuracy alone.
+2. **Feature engineering:** `stock_gap`, `days_of_cover`, `lead_time_demand`, `cover_vs_lead`, `stock_to_rop`.
+3. **Preprocessing:** median imputation and scaling for numeric features, one-hot encoding for categoricals, all inside one scikit-learn pipeline.
+4. **Models:** Logistic Regression, Random Forest and Gradient Boosting, compared with 5-fold CV on an 80% train split and scored on a 20% hold-out set.
+
+## Results (20% hold-out set)
+
+| Model | CV F1 | CV ROC-AUC | Test accuracy |
+|---|---|---|---|
+| Logistic Regression | 0.922 | 1.000 | 0.982 |
+| Random Forest | 0.996 | 1.000 | 1.000 |
+| **Gradient Boosting** | **0.997** | **1.000** | **1.000** |
+
+### ⚠️ Important finding
+
+In this dataset the label follows a simple rule: **`stockout` exactly when `current_stock < reorder_point`** (true for 5,000 of 5,000 rows). That is why every model scores near-perfectly, and why `stock_gap` is the top feature. When `current_stock` and `reorder_point` are removed, the remaining columns give a ROC-AUC of only about 0.52, which is no better than guessing. On real inventory data, labels will be noisier and results lower, so validate the model on fresh data before relying on it.
+
+## Project structure
+
+```
+├── app.py                          # Streamlit app
+├── stock_utils.py                  # Shared features, pipeline and helpers
+├── train.py                        # Trains models and saves model.joblib
+├── Stock_Risk_Prediction.ipynb     # Full analysis notebook
+├── stock_risk_prediction_dataset.xlsx
+├── model.joblib                    # Trained model used by the app
+├── requirements.txt
+└── README.md
+```
+
+## Run locally
 
 ```bash
+git clone <your-repo-url>
+cd <repo-folder>
+pip install -r requirements.txt
+
+python train.py          # optional: retrain and regenerate model.joblib
 streamlit run app.py
 ```
 
-## Installation
-```bash
-git clone <your-repo-link>
-cd <repo-folder>
-pip install -r requirements.txt
-```
+Keep the dataset `.xlsx` in the same folder as `app.py`. If `model.joblib` is missing or incompatible with your scikit-learn version, the app retrains it automatically in a few seconds.
 
-## Tech Stack
-Python, pandas, NumPy, scikit-learn, XGBoost, Matplotlib, Seaborn, Streamlit
+## Deploy on Streamlit Community Cloud
 
-## Team
-- Avinash Dale
-- (add teammates here)
+1. Push this folder to a GitHub repository (all files in the repo root).
+2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
+3. Click **Create app**, pick the repository and branch, and set **Main file path** to `app.py`.
+4. In **Advanced settings** choose Python 3.11 or 3.12, then click **Deploy**.
+
+## Tech stack
+
+Python · pandas · NumPy · scikit-learn · matplotlib · Streamlit · joblib
