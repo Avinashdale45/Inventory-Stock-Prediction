@@ -2,7 +2,7 @@
 
 A machine learning project that predicts whether an inventory item is at risk of **stockout** or **overstock**, so procurement and supply-chain teams can act before it costs sales or holding cost. The model is deployed as an interactive **Streamlit** app.
 
-> **Live demo:** _add your Streamlit Cloud URL here_
+> **Live demo:** https://inventory-stock-prediction.streamlit.app/
 
 ---
 
